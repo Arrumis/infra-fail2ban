@@ -62,7 +62,10 @@ Discord に送らず、通知内容のサンプルだけ確認できます。
 ./scripts/docker-fail2ban-discord.sh --sample
 ```
 
-現在のユーザーの cron に毎時実行を入れます。
+通知には、概要、現在BAN中の内訳、death-penalty / recidive、新規BAN、Unban を表示します。
+BAN通知では jail ごとのBAN期間と、fail2banログから集計した通算BAN回数を表示します。
+
+現在のユーザーの cron に、9時と21時の1日2回実行を入れます。
 
 ```bash
 ./scripts/install-discord-cron.sh
