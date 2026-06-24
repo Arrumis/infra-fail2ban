@@ -182,7 +182,7 @@ get_jail_bantimes() {
 count_ip_bans() {
   local ip="$1"
   docker exec "${F2B_CONTAINER}" awk -v ip="${ip}" '
-    index($0, "NOTICE") && index($0, " Ban ") && $NF == ip { n++ }
+    index($0, "NOTICE") && index($0, "] Ban ") && $NF == ip { n++ }
     END { print n + 0 }
   ' /var/log/fail2ban.log 2>/dev/null || printf '0\n'
 }

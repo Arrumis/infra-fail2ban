@@ -106,12 +106,13 @@ findtime = 2h
 bantime  = 24h
 
 # 再犯者用の長期 BAN
+# 通常 jail の新規 BAN が同一 IP で 30 日以内に 3 回発生したら BAN
 [recidive]
 enabled = true
 logpath = /var/log/fail2ban.log
 banaction = docker-block
 bantime = 30d
-findtime = 1d
+findtime = 30d
 maxretry = 3
 # 再犯をさらに繰り返した IP アドレス用の超長期 BAN
 # recidive で 3 回 BAN されたら、1 年間 BAN する
