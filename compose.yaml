@@ -2,24 +2,28 @@ services:
   fail2ban:
     build:
       context: .
-    restart: always
-    privileged: true
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-    network_mode: host
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /run:mode=1777
+      - /tmp:mode=1777
     environment:
       F2B_LOG_TARGET: STDOUT
       TZ: "${TZ:-Asia/Tokyo}"
+      CLOUDFLARE_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
+      CLOUDFLARE_ACCOUNT_ID_FILE: /run/secrets/cloudflare_account_id
+      CLOUDFLARE_LIST_NAME: fail2ban_blocked_ips
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-      - /var/log/auth.log:/var/log/auth.log:ro
-      - /var/log/syslog:/var/log/syslog:ro
-      - /lib/modules:/lib/modules:ro
       - ./action.d:/etc/fail2ban/action.d:ro
       - ./filter.d:/etc/fail2ban/filter.d:ro
       - ./jail.local:/etc/fail2ban/jail.local:ro
       - ./fail2ban.local:/etc/fail2ban/fail2ban.local:ro
       - ./runtime:/data
       - "${PROXY_LOG_DIR:-../infra-reverse-proxy/data/log}:/var/log/nginx:ro"
+      - ./secrets/cloudflare_api_token:/run/secrets/cloudflare_api_token:ro
+      - ./secrets/cloudflare_account_id:/run/secrets/cloudflare_account_id:ro

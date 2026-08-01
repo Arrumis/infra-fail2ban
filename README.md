@@ -1,14 +1,19 @@
 # infra-fail2ban
 
-fail2ban を Docker で動かすためのリポジトリです。
-リバースプロキシのアクセスログや SSH ログを見て、攻撃元 IP アドレスを遮断します。
+Fail2ban を Docker で動かし、リバースプロキシのアクセスログから Web 攻撃を検出する構成です。
+検出した IP アドレスは Cloudflare の IP List へ登録し、Cloudflare の入口で遮断します。
 
 ## 使い方
 
 ```bash
-cp .env.example .env.local
 ./scripts/init-runtime.sh
 docker compose --env-file .env.local up -d --build
+```
+
+停止する場合は次を実行します。
+
+```bash
+docker compose --env-file .env.local stop
 ```
 
 設定確認:
@@ -18,6 +23,39 @@ docker exec infra-fail2ban-fail2ban-1 fail2ban-client -t
 docker exec infra-fail2ban-fail2ban-1 fail2ban-client ping
 ```
 
+## Cloudflare 連携の準備
+
+Cloudflare 側で次を作成します。
+
+- IP List: `fail2ban_blocked_ips`
+- カスタムルール: `ip.src in $fail2ban_blocked_ips` を `ブロック`
+
+`secrets/` に次の2ファイルを保存します。どちらも Git の対象外です。
+
+- `cloudflare_api_token`: `Account Rule Lists Write` だけを持つ API Token
+- `cloudflare_account_id`: Cloudflare の Account ID
+
+このコンテナは Docker ソケット、ホストネットワーク、ホストの `iptables`、特権実行を使用しません。
+Cloudflare API への送信とリバースプロキシログの読み取りだけを行います。
+
+同じ IP を複数の jail が検出した場合も、最後の jail が解除されるまで Cloudflare の遮断を維持します。
+Cloudflare の IP List 更新は非同期のため、同時更新時に待機を求められた場合は自動で再試行します。
+
+## 監視内容
+
+主な監視対象:
+
+- WordPress への不正ログインや危険な URL へのアクセス
+- Basic 認証の失敗
+- 404 多発
+- 悪質な URL 探索
+- 悪質な User-Agent
+- 再犯 IP アドレス
+
+SSH は家庭内 LAN と Tailscale に限定済み、OpenVPN と TT-RSS は外部公開していないため、対応する jail は無効です。
+
+`jail.local` の `ignoreip` では、ローカルアドレス、一般的な家庭内ネットワーク、Tailscale の IPv4 と IPv6 を除外しています。
+
 ## 変更する値
 
 `.env.example` は公開用の見本です。実際の値は `.env.local` に書きます。
@@ -26,21 +64,6 @@ docker exec infra-fail2ban-fail2ban-1 fail2ban-client ping
 - `DISCORD_WEBHOOK_URL`: Discord へ通知する場合だけ設定します。
 - `DISCORD_NOTIFY_CONTAINER`: fail2ban コンテナが複数ある場合だけ指定します。
 - `INFRA_FAIL2BAN__...`: 親リポジトリからまとめて設定するときに使います。
-
-## 監視内容
-
-主な監視対象:
-
-- WordPress への攻撃
-- Basic 認証の失敗
-- 404 多発
-- 悪質な URL 探索
-- 悪質な User-Agent
-- SSH ログイン失敗
-- OpenVPN 認証失敗
-- 再犯 IP アドレス
-
-`jail.local` の `ignoreip` では、ローカルアドレス、一般的な家庭内ネットワーク、Tailscale の IPv4 と IPv6 を除外しています。
 
 ## Discord 通知
 
@@ -62,8 +85,8 @@ Discord に送らず、通知内容のサンプルだけ確認できます。
 ./scripts/docker-fail2ban-discord.sh --sample
 ```
 
-通知には、概要、現在BAN中の内訳、death-penalty / recidive、新規BAN、Unban を表示します。
-BAN通知では jail ごとのBAN期間と、fail2banログから集計した通算BAN回数を表示します。
+通知には、概要、現在 BAN 中の内訳、death-penalty / recidive、新規 BAN、Unban を表示します。
+BAN 通知では jail ごとの BAN 期間と、fail2banログから集計した通算 BAN 回数を表示します。
 
 現在のユーザーの cron に、9時と21時の1日2回実行を入れます。
 
@@ -87,9 +110,5 @@ GitHub に上げるもの:
 GitHub に上げないもの:
 
 - `.env.local`
+- `secrets/` の API Token と Account ID
 - `runtime/` の実ログや通知状態
-
-## 補足
-
-- Docker の `DOCKER-USER` チェーンを使ってコンテナ宛て通信を遮断します。
-- ホストの `/usr/sbin/iptables` はコンテナへ直接マウントしません。ホストとコンテナのライブラリ不一致を避けるためです。

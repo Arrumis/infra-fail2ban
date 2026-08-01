@@ -1,45 +1,30 @@
 [DEFAULT]
+# Cloudflare Tunnel 経由で到達する Web 攻撃だけを監視し、Cloudflare 側で遮断する。
 ignoreip = 127.0.0.0/8 ::1/128 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fd7a:115c:a1e0::/48
 interpolation = never
 bantime = 1d
 findtime = 10m
 maxretry = 3
 backend = auto
+banaction = cloudflare-list
 
 [wordpress]
 enabled = true
 filter = wordpress
 logpath = /var/log/nginx/access.log
-port = http,https
-banaction = docker-block
 maxretry = 3
 findtime = 30m
 bantime = 1w
 
+# 外部から直接到達できないサービスは Cloudflare の遮断対象にしない。
 [openvpn]
-enabled = true
-filter = openvpn
-logpath = /var/log/syslog
-port = 1194
-banaction = docker-block
+enabled = false
 
 [ttrss]
-enabled = true
-filter = ttrss
-logpath = /var/log/nginx/access.log
-banaction = docker-block
-maxretry = 6
-findtime = 30m
-bantime = 1w
+enabled = false
 
 [sshd]
-enabled = true
-filter = sshd
-action = iptables-host
-logpath = /var/log/auth.log
-maxretry = 5
-findtime = 1h
-bantime = 1w
+enabled = false
 
 [proxy]
 enabled = true
@@ -48,16 +33,6 @@ logpath = /var/log/nginx/access.log
 maxretry = 6
 findtime = 30m
 bantime = 1w
-banaction = docker-block
-
-#[munin]
-#enabled = true
-#filter = munin
-#logpath = /var/log/nginx/access.log
-#maxretry = 6
-#findtime = 30m
-#bantime = 1d
-#banaction = docker-block
 
 # Basic 認証
 [basic]
@@ -67,60 +42,54 @@ logpath = /var/log/nginx/access.log
 maxretry = 6
 findtime = 30m
 bantime = 1w
-banaction = docker-block
 
 [scan-404]
-enabled  = true
-filter   = scan-404
-action   = docker-block
-logpath  = /var/log/nginx/access.log
+enabled = true
+filter = scan-404
+logpath = /var/log/nginx/access.log
 maxretry = 15
 findtime = 10m
-bantime  = 1w
+bantime = 1w
 
 [probe-uris]
-enabled  = true
-filter   = probe-uris
-action   = docker-block
-logpath  = /var/log/nginx/access.log
+enabled = true
+filter = probe-uris
+logpath = /var/log/nginx/access.log
 maxretry = 6
 findtime = 30m
-bantime  = 1w
+bantime = 1w
 
 [malicious-tools]
-enabled  = true
-filter   = malicious-tools
-action   = docker-block
-logpath  = /var/log/nginx/access.log
+enabled = true
+filter = malicious-tools
+logpath = /var/log/nginx/access.log
 maxretry = 2
 findtime = 10m
-bantime  = 1w
+bantime = 1w
 
 [bad-ua]
-enabled  = true
-filter   = bad-ua
-action   = docker-block
-logpath  = /var/log/nginx/access.log
+enabled = true
+filter = bad-ua
+logpath = /var/log/nginx/access.log
 maxretry = 6
 findtime = 2h
-bantime  = 24h
+bantime = 24h
 
-# 再犯者用の長期 BAN
-# 通常 jail の新規 BAN が同一 IP で 30 日以内に 3 回発生したら BAN
+# 通常 jail の BAN が同一 IP で 30 日以内に 3 回発生した場合、長期で遮断する。
 [recidive]
 enabled = true
-logpath = /var/log/fail2ban.log
-banaction = docker-block
+logpath = /data/fail2ban.log
+action = cloudflare-list
 bantime = 30d
 findtime = 30d
 maxretry = 3
-# 再犯をさらに繰り返した IP アドレス用の超長期 BAN
-# recidive で 3 回 BAN されたら、1 年間 BAN する
+
+# recidive が 3 回発生した IP は 1 年間遮断する。
 [death-penalty]
 enabled = true
-logpath = /var/log/fail2ban.log
+logpath = /data/fail2ban.log
 filter = death-penalty
-banaction = docker-block
+action = cloudflare-list
 bantime = 1y
 findtime = 1y
 maxretry = 3
