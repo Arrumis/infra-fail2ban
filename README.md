@@ -6,6 +6,8 @@ Fail2ban を Docker で動かし、リバースプロキシのアクセスログ
 ## 使い方
 
 ```bash
+cp .env.example .env.local
+vim .env.local
 ./scripts/init-runtime.sh
 docker compose --env-file .env.local up -d --build
 ```
@@ -23,9 +25,9 @@ docker exec infra-fail2ban-fail2ban-1 fail2ban-client -t
 docker exec infra-fail2ban-fail2ban-1 fail2ban-client ping
 ```
 
-## Cloudflare 連携の準備
+## 起動前の Cloudflare 連携
 
-Cloudflare 側で次を作成します。
+初回起動の前に、Cloudflare 側で次を作成します。
 
 - IP List: `fail2ban_blocked_ips`
 - カスタムルール: `ip.src in $fail2ban_blocked_ips` を `ブロック`
@@ -48,11 +50,11 @@ Cloudflare の IP List 更新は非同期のため、同時更新時に待機を
 - WordPress への不正ログインや危険な URL へのアクセス
 - Basic 認証の失敗
 - 404 多発
-- 悪質な URL 探索
+- 設定ファイルや既知の管理ツールを探すアクセス
 - 悪質な User-Agent
 - 再犯 IP アドレス
 
-SSH は家庭内 LAN と Tailscale に限定済み、OpenVPN と TT-RSS は外部公開していないため、対応する jail は無効です。
+通常の WordPress ログイン画面や REST API へのアクセスは URL 探索の検出から除外します。SSH、OpenVPN、TTRSS の jail は既定で無効です。
 
 `jail.local` の `ignoreip` では、ローカルアドレス、一般的な家庭内ネットワーク、Tailscale の IPv4 と IPv6 を除外しています。
 
@@ -88,7 +90,7 @@ Discord に送らず、通知内容のサンプルだけ確認できます。
 通知には、概要、現在 BAN 中の内訳、death-penalty / recidive、新規 BAN、Unban を表示します。
 BAN 通知では jail ごとの BAN 期間と、fail2banログから集計した通算 BAN 回数を表示します。
 
-現在のユーザーの cron に、9時と21時の1日2回実行を入れます。
+通知の定期実行はコンテナの起動とは別設定です。次のコマンドは現在のユーザーの cron に、9時と21時の1日2回実行を登録します。
 
 ```bash
 ./scripts/install-discord-cron.sh
